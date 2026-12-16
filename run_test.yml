@@ -1,108 +1,15 @@
-name: ContextQA Test Plan Execution
+name: ContextQA
 
 on:
+  pull_request:
   push:
-    branches:
-      - main
+    branches: [main]
 
 jobs:
-  run-contextqa-tests:
+  contextqa:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v4
-
-      - name: Set Test Variables
-        run: |
-          echo “TEST_PLAN_ID=730” >> $GITHUB_ENV
-          echo “TEST_PLAN_ID=33" >> $GITHUB_ENV
-          echo “TOKEN=YcmdWeSMu6EOhfSwXfGJ2ggfgdfgdg==” >> $GITHUB_ENV
-
-
-      - name: Trigger Test Plan Execution (Start Test Run)
-        id: trigger-test
-        run: |
-          echo “Triggering test execution for Test Plan ID: $TEST_PLAN_ID”
-
-          API_URL=“https://server.contextqa.com/test_plans/$TEST_PLAN_ID/execution”
-
-          echo “Calling API: $API_URL”
-
-          RESPONSE=$(curl -s -w “%{http_code}” --location “$API_URL” \
-            --header “token: $TOKEN”
-          )
-
-          HTTP_CODE=“${RESPONSE: -3}”
-          BODY=“${RESPONSE::-3}”
-
-          if [ “$HTTP_CODE” -ne 200 ]; then
-            echo “:x: API Error while starting test!”
-            echo “HTTP Code: $HTTP_CODE”
-            echo “Response: $BODY”
-            exit 1
-          fi
-
-          echo “Response: $BODY”
-
-          JOB_ID=$(echo $BODY | jq -r ‘.id’)
-
-          if [ -z “$JOB_ID” ] || [ “$JOB_ID” = “null” ]; then
-            echo “:x: ERROR: Job ID missing in API response!”
-            echo “Full Response: $BODY”
-            exit 1
-          fi
-
-          echo “JOB_ID=$JOB_ID” >> $GITHUB_ENV
-          echo “Started Test Job ID: $JOB_ID”
-
-      - name: Wait before polling
-        run: sleep 10
-
-      - name: Poll Test Result Until Completed
-        id: poll-result
-        run: |
-          echo “:hourglass_flowing_sand: Waiting for test plan $TEST_PLAN_ID to complete...”
-          STATUS=“”
-          PREV_COMPLETED=-1
-
-          while [ “$STATUS” != “STATUS_COMPLETED” ]; do
-            sleep 30
-            RESPONSE=$(curl -s --location “https://server.contextqa.com/test_plan_results/$JOB_ID/results” \
-              --header “token: $TOKEN”)
-
-            RESULT=$(echo $RESPONSE | jq -r ‘.result’)
-            STATUS=$(echo $RESPONSE | jq -r ‘.status’)
-            TOTAL=$(echo $RESPONSE | jq -r ‘.totalCount’)
-            PASSED=$(echo $RESPONSE | jq -r ‘.passedCount’)
-            FAILED=$(echo $RESPONSE | jq -r ‘.failedCount’)
-            ABORTED=$(echo $RESPONSE | jq -r ‘.abortedCount’)
-            STOPPED=$(echo $RESPONSE | jq -r ‘.stoppedCount’)
-            NOT_EXEC=$(echo $RESPONSE | jq -r ‘.notExecutedCount’)
-            REPORT_URL=$(echo $RESPONSE | jq -r ‘.reportFileUrl’)
-
-            COMPLETED=$((PASSED + FAILED + ABORTED + STOPPED + NOT_EXEC))
-
-            if [ “$COMPLETED” -ne “$PREV_COMPLETED” ]; then
-              echo “:arrow_right: Status: $STATUS | Completed: $COMPLETED / $TOTAL | Passed: $PASSED | Failed: $FAILED”
-              PREV_COMPLETED=$COMPLETED
-            else
-              echo “:arrow_right: Status: $STATUS | No new updates...”
-            fi
-
-            if [ “$STATUS” = “STATUS_COMPLETED” ]; then
-              echo “:large_green_circle: Status: COMPLETED – All tests finished.”
-              break
-            fi
-          done
-
-          echo “RESULT_JSON=$RESPONSE” >> $GITHUB_ENV
-          echo “FINAL_RESULT=$RESULT” >> $GITHUB_ENV
-          echo “TOTAL=$TOTAL” >> $GITHUB_ENV
-          echo “PASSED=$PASSED” >> $GITHUB_ENV
-          echo “FAILED=$FAILED” >> $GITHUB_ENV
-          echo “REPORT_URL=$REPORT_URL” >> $GITHUB_ENV
-
-          echo “:heavy_check_mark: Test Execution Completed”
-          echo “:receipt: FINAL RESULT: $RESULT”
-          echo “:pushpin: JOB ID: $JOB_ID”
+      - uses: indivatools/contextqa-ci@v1
+        with:
+          plan-id: 46
+          token: ${{ secrets.CONTEXTQA_TOKEN }}
