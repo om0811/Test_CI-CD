@@ -1,4 +1,4 @@
-name: ContextQA
+name: ContextQA_OM
 
 on:
   pull_request:
