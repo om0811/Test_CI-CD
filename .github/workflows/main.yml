@@ -1,0 +1,15 @@
+name: ContextQA
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  contextqa:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: indivatools/contextqa-ci@v1
+        with:
+          plan-id: 46
+          token: ${{ secrets.CONTEXTQA_TOKEN }}
